@@ -1,0 +1,35 @@
+[project]
+name = "mediaconverter"
+description = "Convert images and videos between formats"
+requires-python = ">=3.11"
+version = "1.0.0"
+dependencies = [
+    "PySide6-Essentials>=6.8",
+    "Pillow>=11.3",
+    "pillow-heif>=1.0",
+    "imageio-ffmpeg>=0.6",
+]
+
+[project.scripts]
+mediaconverter = "mediaconverter.__main__:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["mediaconverter*"]
+
+[tool.setuptools.package-data]
+mediaconverter = ["assets/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["SIM105", "SIM905"]
