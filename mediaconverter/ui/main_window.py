@@ -53,8 +53,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(QIcon(str(theme.ASSETS / "icon.png")))
         self.setAcceptDrops(True)
-        self.resize(1140, 780)
         self.setMinimumSize(960, 560)
+        self._fit_screen(1140, 780)
 
         self._store = settings or QSettings("MediaConverter", "MediaConverter")
         self._sources: list[Path] = []
@@ -85,6 +85,16 @@ class MainWindow(QMainWindow):
         self._files_changed()
 
     # Building the window
+
+    def _fit_screen(self, width: int, height: int) -> None:
+        """Open centered and clear of the taskbar, even on a small laptop screen."""
+        room = self.screen().availableGeometry()
+        title_bar = 32
+        self.resize(min(width, room.width()), min(height, room.height() - title_bar))
+        self.move(
+            room.x() + (room.width() - self.width()) // 2,
+            room.y() + title_bar + (room.height() - title_bar - self.height()) // 2,
+        )
 
     def _build_left(self) -> QWidget:
         self.drop_zone = DropZone()
