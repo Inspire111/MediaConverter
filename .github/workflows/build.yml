@@ -58,7 +58,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir shots
-          cp selftest/*.png selftest/report.txt shots/
+          Copy-Item selftest/*.png, selftest/report.txt shots
           git add -f shots
           git commit -m "Screenshots [skip ci]"
           git push
