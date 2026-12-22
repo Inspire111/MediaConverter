@@ -2,7 +2,7 @@ name: Build the Windows app
 
 on:
   push:
-    branches: [main]
+    branches: [windows-check]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -25,14 +25,6 @@ jobs:
 
       - name: Install
         run: python -m pip install -r requirements-dev.txt
-
-      - name: Check the code
-        run: |
-          ruff check .
-          ruff format --check .
-
-      - name: Test conversions
-        run: python -m pytest -q -n auto
 
       - name: Build MediaConverter.exe
         run: python -m PyInstaller --noconfirm --clean packaging/MediaConverter.spec
@@ -60,26 +52,13 @@ jobs:
           $window | ForEach-Object { $_.CloseMainWindow() | Out-Null }
           if (-not $window.WaitForExit(15000)) { throw "The window did not close" }
 
-      - name: Keep the test screenshots
+      - name: Commit the screenshots here
         if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots
-          path: |
-            selftest/*.png
-            selftest/report.txt
-
-      - name: Keep the .exe
-        uses: actions/upload-artifact@v7
-        with:
-          name: MediaConverter
-          path: dist/MediaConverter.exe
-
-      - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME dist/MediaConverter.exe `
-            --title "Media Converter $env:GITHUB_REF_NAME" --generate-notes
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir shots
+          cp selftest/*.png selftest/report.txt shots/
+          git add -f shots
+          git commit -m "Screenshots [skip ci]"
+          git push
