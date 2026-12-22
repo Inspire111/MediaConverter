@@ -1,0 +1,68 @@
+done    badge.png to png 
+done    ball.mp4 to png one frame
+done    badge.png to jpg 
+done    ball.mp4 to jpg one frame
+done    badge.png to jpeg 
+done    ball.mp4 to jpeg one frame
+done    badge.png to webp 
+done    ball.mp4 to webp 
+done    badge.png to avif 
+done    ball.mp4 to avif one frame
+done    badge.png to gif 
+done    ball.mp4 to gif 
+done    badge.png to apng 
+done    ball.mp4 to apng 
+done    badge.png to heic 
+done    ball.mp4 to heic one frame
+done    badge.png to bmp 
+done    ball.mp4 to bmp one frame
+done    badge.png to tiff 
+done    ball.mp4 to tiff one frame
+done    badge.png to ico 
+done    ball.mp4 to ico one frame
+done    badge.png to icns 
+done    ball.mp4 to icns one frame
+done    badge.png to tga 
+done    ball.mp4 to tga one frame
+done    badge.png to dds 
+done    ball.mp4 to dds one frame
+done    badge.png to jp2 
+done    ball.mp4 to jp2 one frame
+done    badge.png to qoi 
+done    ball.mp4 to qoi one frame
+done    badge.png to ppm 
+done    ball.mp4 to ppm one frame
+done    badge.png to pcx 
+done    ball.mp4 to pcx one frame
+done    badge.png to pdf 
+done    ball.mp4 to pdf one frame
+done    badge.png to mp4 0.5 s clip
+done    ball.mp4 to mp4 no quality loss
+done    badge.png to mov 0.5 s clip
+done    ball.mp4 to mov no quality loss
+done    badge.png to mkv 0.5 s clip
+done    ball.mp4 to mkv no quality loss
+done    badge.png to webm 0.5 s clip
+done    ball.mp4 to webm 
+done    badge.png to avi 0.5 s clip
+done    ball.mp4 to avi 
+done    badge.png to wmv 0.5 s clip
+done    ball.mp4 to wmv 
+done    badge.png to m4v 0.5 s clip
+done    ball.mp4 to m4v no quality loss
+done    badge.png to mpg 0.5 s clip
+done    ball.mp4 to mpg 
+done    badge.png to flv 0.5 s clip
+done    ball.mp4 to flv 
+done    badge.png to ts 0.5 s clip
+done    ball.mp4 to ts 
+done    badge.png to ogv 0.5 s clip
+done    ball.mp4 to ogv 
+done    badge.png to 3gp 0.5 s clip
+done    ball.mp4 to 3gp 
+done    window: ball.gif 
+done    window: ball.mp4 no quality loss
+done    window: mountains.jpg 
+done    window: badge.png 
+done    window: badge 2019.png 
+All good
