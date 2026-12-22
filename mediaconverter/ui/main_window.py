@@ -93,7 +93,7 @@ class MainWindow(QMainWindow):
         self.resize(min(width, room.width()), min(height, room.height() - title_bar))
         self.move(
             room.x() + (room.width() - self.width()) // 2,
-            room.y() + title_bar + (room.height() - title_bar - self.height()) // 2,
+            room.y() + (room.height() - title_bar - self.height()) // 2,
         )
 
     def _build_left(self) -> QWidget:
