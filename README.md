@@ -47,12 +47,13 @@ python -m mediaconverter
 
 ## Build the .exe
 
-GitHub builds and tests it on every push. To publish a new version, change the number in `mediaconverter/__init__.py` and `pyproject.toml`, then push a matching tag:
+GitHub builds and tests it on every push. Each finished run on the [Actions page](../../actions) keeps its `.exe` under **Artifacts**.
 
-```
-git tag v1.0.1
-git push origin v1.0.1
-```
+To publish a version for download:
+
+1. For a new version, change the number in `mediaconverter/__init__.py` and `pyproject.toml`.
+2. Open [New release](../../releases/new), type a new tag such as `v1.0.0`, and click **Publish release**.
+3. The `.exe` appears on that release about five minutes later.
 
 To build it on your own computer, run `packaging\build.bat`. The result is `dist\MediaConverter.exe`.
 
