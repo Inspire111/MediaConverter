@@ -74,9 +74,6 @@ def load_fonts(app: QApplication) -> None:
     font = QFont("Barlow")
     font.setPixelSize(15)
     app.setFont(font)
-    # Windows gives these their own system font, which the line above does not replace.
-    for widget in ("QAbstractItemView", "QHeaderView", "QMenu", "QToolTip", "QMessageBox"):
-        app.setFont(font, widget)
 
 
 def apply(app: QApplication) -> None:
@@ -106,7 +103,9 @@ def apply(app: QApplication) -> None:
 
 
 def _style_sheet(t: Theme) -> str:
+    # The font is repeated here because Windows gives lists and menus a system font of their own.
     return f"""
+    QWidget {{ font-family: "Barlow"; font-size: 15px; }}
     QMainWindow, #left {{ background: {t.window}; }}
     #settings, #settingsBody, #footer {{ background: {t.panel}; }}
     QScrollArea {{ border: none; background: {t.panel}; }}
