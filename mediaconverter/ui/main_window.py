@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from .. import APP_NAME
 from ..formats import FORMATS, IMAGE_FORMATS, IMAGE_INPUTS, VIDEO_FORMATS, VIDEO_INPUTS
 from ..jobs import OUTPUT_FOLDER, Result, target_for
-from ..options import WHITE, Options, hex_to_rgb, rgb_to_hex
+from ..options import WHITE, Options, Shrink, hex_to_rgb, readable_size, rgb_to_hex
 from ..videos import MOTION_IMAGE
 from . import theme
 from .file_list import FileModel, FileTable
@@ -41,6 +41,7 @@ from .widgets import (
 from .workers import ConvertThread, PreviewSignals, PreviewTask, ScanThread
 
 KEEP = "keep"  # drop-down value for "leave these files alone"
+UNITS = {"KB": 1000, "MB": 1000**2, "GB": 1000**3}
 
 
 def plural(count: int, word: str) -> str:
@@ -182,25 +183,73 @@ class MainWindow(QMainWindow):
         for text, key in (("Keep both", "rename"), ("Replace it", "replace"), ("Skip it", "skip")):
             self.if_exists.addItem(text, key)
 
+        self.shrink_by = Segmented({"percent": "By percentage", "size": "To a file size"})
+        self.shrink_by.changed.connect(self._settings_changed)
+        self.percent = self._number(1, 95, 50, " %", 0)
+        self.percent_row = self._field("Make each file smaller by", self.percent)
+        self.max_size = self._number(0.1, 100000, 10, "", 1)
+        self.unit = Combo()
+        for unit in UNITS:
+            self.unit.addItem(unit, unit)
+        self.unit.setAccessibleName("Unit")
+        self.unit.setFixedWidth(76)
+        self.unit.select("MB")
+        self.unit.currentIndexChanged.connect(self._settings_changed)
+        self.size_row = self._field("Largest size", self.max_size)
+        self.size_row.layout().addWidget(self.unit)
+        self.percent.valueChanged.connect(self._settings_changed)
+        self.max_size.valueChanged.connect(self._settings_changed)
+        self.shrink_hint = label(role="hint", wrap=True)
+        shrink_note = label(
+            "Files keep their format where possible. Quality is lowered first, then the "
+            "resolution. Formats that can't be shrunk are saved as WebP or MP4.",
+            role="hint",
+            wrap=True,
+        )
+
         self.settings_body = QWidget()
         self.settings_body.setObjectName("settingsBody")
         column = QVBoxLayout(self.settings_body)
         column.setContentsMargins(20, 18, 20, 18)
         column.setSpacing(6)
 
-        def section(title: str, *widgets: QWidget) -> None:
+        def page() -> QVBoxLayout:
+            holder = QWidget()
+            inner = QVBoxLayout(holder)
+            inner.setContentsMargins(0, 0, 0, 0)
+            inner.setSpacing(6)
+            column.addWidget(holder)
+            return inner
+
+        convert_page, shrink_page = page(), page()
+        self.convert_page = convert_page.parentWidget()
+        self.shrink_page = shrink_page.parentWidget()
+
+        def section(title: str, *widgets: QWidget, into: QVBoxLayout = column) -> None:
             heading = label(title, "heading")
             heading.setBuddy(widgets[0])
             widgets[0].setAccessibleName(title)
-            column.addWidget(heading)
+            into.addWidget(heading)
             for widget in widgets:
-                column.addWidget(widget)
-            column.addSpacing(14)
+                into.addWidget(widget)
+            into.addSpacing(14)
 
-        section("Convert images to", self.image_to, self.clip_row)
-        section("Convert videos to", self.video_to, self.frame_row, self.motion_hint)
-        section("Transparent background", self.background, self.background_hint)
-        section("Quality", self.quality)
+        for title, *widgets in (
+            ("Convert images to", self.image_to, self.clip_row),
+            ("Convert videos to", self.video_to, self.frame_row, self.motion_hint),
+            ("Transparent background", self.background, self.background_hint),
+            ("Quality", self.quality),
+        ):
+            section(title, *widgets, into=convert_page)
+        section(
+            "Shrink",
+            self.shrink_by,
+            self.percent_row,
+            self.size_row,
+            self.shrink_hint,
+            shrink_note,
+            into=shrink_page,
+        )
         section("Save to", self.save_to, self.save_path)
         section("If a file already exists", self.if_exists)
         column.addStretch(1)
@@ -232,6 +281,13 @@ class MainWindow(QMainWindow):
         panel_column = QVBoxLayout(panel)
         panel_column.setContentsMargins(0, 0, 0, 0)
         panel_column.setSpacing(0)
+        self.tabs = Segmented({"convert": "Convert", "shrink": "Shrink"})
+        self.tabs.select("convert")
+        self.tabs.changed.connect(self._tab_changed)
+        tab_bar = QVBoxLayout()
+        tab_bar.setContentsMargins(20, 14, 20, 0)
+        tab_bar.addWidget(self.tabs)
+        panel_column.addLayout(tab_bar)
         panel_column.addWidget(scroll, 1)
         panel_column.addWidget(footer)
         return panel
@@ -248,10 +304,15 @@ class MainWindow(QMainWindow):
         return combo
 
     def _seconds(self, low: float, high: float, value: float) -> QDoubleSpinBox:
+        return self._number(low, high, value, " s", 1)
+
+    def _number(
+        self, low: float, high: float, value: float, suffix: str, decimals: int
+    ) -> QDoubleSpinBox:
         box = QDoubleSpinBox()
         box.setRange(low, high)
-        box.setDecimals(1)
-        box.setSuffix(" s")
+        box.setDecimals(decimals)
+        box.setSuffix(suffix)
         box.setValue(value)
         box.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         box.setFixedWidth(90)
@@ -270,14 +331,29 @@ class MainWindow(QMainWindow):
 
     # Settings
 
+    def _shrink(self) -> Shrink | None:
+        if self.tabs.value() != "shrink":
+            return None
+        if self.shrink_by.value() == "percent":
+            return Shrink(percent=self.percent.value())
+        return Shrink(max_bytes=int(self.max_size.value() * UNITS[self.unit.currentData()]))
+
+    def _tab_changed(self, *_args) -> None:
+        if not self._batch:
+            self.model.reset_status()
+            self._hide_summary()
+        self._settings_changed()
+
     def options(self) -> Options:
         def target(combo: Combo) -> str | None:
             return None if combo.currentData() == KEEP else combo.currentData()
 
+        shrink = self._shrink()
         return Options(
+            shrink=shrink,
             image_to=target(self.image_to),
             video_to=target(self.video_to),
-            fill=self.background.value(),
+            fill=None if shrink else self.background.value(),
             quality=self.quality.value(),
             still_seconds=self.clip_length.value(),
             frame_at=self.frame_at.value(),
@@ -296,6 +372,11 @@ class MainWindow(QMainWindow):
         self.background.select(hex_to_rgb(get("fill", "") or ""))
         self.if_exists.select(get("if_exists", "rename"))
         self.subfolders.setChecked(get("subfolders", "yes") == "yes")
+        self.tabs.select(get("tab", "convert"))
+        self.shrink_by.select(get("shrink_by", "percent"))
+        self.percent.setValue(float(get("shrink_percent", 50)))
+        self.unit.select(get("shrink_unit", "MB"))
+        self.max_size.setValue(float(get("shrink_size", 10)))
         folder = get("output_dir", "")
         if folder and Path(folder).is_dir():
             self._output_dir = Path(folder)
@@ -304,10 +385,15 @@ class MainWindow(QMainWindow):
     def _remember(self) -> None:
         options = self.options()
         values = {
+            "tab": self.tabs.value(),
+            "shrink_by": self.shrink_by.value(),
+            "shrink_percent": self.percent.value(),
+            "shrink_unit": self.unit.currentData(),
+            "shrink_size": self.max_size.value(),
             "image_to": self.image_to.currentData(),
             "video_to": self.video_to.currentData(),
             "quality": options.quality,
-            "fill": rgb_to_hex(options.fill) if options.fill else "",
+            "fill": rgb_to_hex(self.background.value()) if self.background.value() else "",
             "if_exists": options.if_exists,
             "subfolders": "yes" if self.subfolders.isChecked() else "no",
             "output_dir": str(options.output_dir or ""),
@@ -317,6 +403,9 @@ class MainWindow(QMainWindow):
 
     def _settings_changed(self, *_args) -> None:
         options = self.options()
+        self.convert_page.setVisible(options.shrink is None)
+        self.shrink_page.setVisible(options.shrink is not None)
+        self._update_shrink()
         image_format = FORMATS.get(options.image_to)
         video_format = FORMATS.get(options.video_to)
         self.clip_row.setVisible(bool(image_format and image_format.kind == "video"))
@@ -331,6 +420,24 @@ class MainWindow(QMainWindow):
         self._update_background(options)
         self._update_save_path()
         self._update_button()
+
+    def _update_shrink(self) -> None:
+        by_percent = self.shrink_by.value() == "percent"
+        self.percent_row.setVisible(by_percent)
+        self.size_row.setVisible(not by_percent)
+        shrink = self._shrink()
+        row = self.table.currentIndex().row()
+        if shrink is None or not 0 <= row < len(self.model.rows):
+            self.shrink_hint.setText("Applies to every file in the list.")
+            return
+        size = self.model.rows[row].item.size
+        limit = shrink.limit(size)
+        if size <= limit:
+            text = f"The selected file is {readable_size(size)}, already small enough."
+        else:
+            text = f"The selected file goes from {readable_size(size)} "
+            text += f"to {readable_size(limit)} or less."
+        self.shrink_hint.setText(text)
 
     def _selected_format(self, options: Options):
         row = self.table.currentIndex().row()
@@ -481,6 +588,7 @@ class MainWindow(QMainWindow):
 
     def _show_preview(self) -> None:
         self._update_background(self.options())
+        self._update_shrink()
         index = self.table.currentIndex().row()
         if not 0 <= index < len(self.model.rows):
             return
@@ -508,7 +616,7 @@ class MainWindow(QMainWindow):
             return
         row = self.model.rows[index]
         menu = QMenu(self)
-        open_result = menu.addAction("Open converted file")
+        open_result = menu.addAction("Open new file")
         open_result.setEnabled(bool(row.output and row.output.exists()))
         show = menu.addAction("Show in folder")
         remove = menu.addAction("Remove from list")
@@ -533,7 +641,8 @@ class MainWindow(QMainWindow):
             return
         options = self.options()
         count = sum(target_for(row.item, options) is not None for row in self.model.rows)
-        self.convert.setText(f"Convert {plural(count, 'file')}" if count else "Convert")
+        verb = "Shrink" if options.shrink else "Convert"
+        self.convert.setText(f"{verb} {plural(count, 'file')}" if count else verb)
         self.convert.setEnabled(count > 0 and self._scan is None)
 
     def _convert_or_stop(self) -> None:
@@ -562,11 +671,14 @@ class MainWindow(QMainWindow):
         batch.finished.connect(self._batch_done)
         self._batch = batch
         self._set_busy(True)
-        self._show_summary(f"Converting 1 of {len(self._batch_rows):,}")
+        self._working = "Shrinking" if options.shrink else "Converting"
+        self._done_word = "shrunk" if options.shrink else "converted"
+        self._show_summary(f"{self._working} 1 of {len(self._batch_rows):,}")
         batch.start()
 
     def _set_busy(self, busy: bool) -> None:
         self.settings_body.setEnabled(not busy)
+        self.tabs.setEnabled(not busy)
         for widget in (self.add_files, self.add_folder, self.subfolders, self.clear):
             widget.setEnabled(not busy)
         self.convert.setProperty("role", None if busy else "primary")
@@ -584,7 +696,7 @@ class MainWindow(QMainWindow):
         self._finished += 1
         total = len(self._batch_rows)
         if self._finished < total and not self._batch.cancel.is_set():
-            self._show_summary(f"Converting {self._finished + 1:,} of {total:,}")
+            self._show_summary(f"{self._working} {self._finished + 1:,} of {total:,}")
         if result.output and self._result_folder is None:
             item = self.model.rows[index].item
             chosen = self.options().output_dir
@@ -596,13 +708,13 @@ class MainWindow(QMainWindow):
         self._set_busy(False)
         statuses = [self.model.rows[i].status for i in self._batch_rows]
         done, failed = statuses.count("done"), statuses.count("failed")
-        parts = [f"{plural(done, 'file')} converted"]
+        parts = [f"{plural(done, 'file')} {self._done_word}"]
         if failed:
             parts.append(f"{failed:,} failed (the Status column says why)")
         if "skipped" in statuses:
             parts.append(f"{statuses.count('skipped'):,} skipped")
         if "stopped" in statuses:
-            parts.append(f"{statuses.count('stopped'):,} not converted")
+            parts.append(f"{statuses.count('stopped'):,} not {self._done_word}")
         self._show_summary(", ".join(parts) + ".", error=failed > 0)
         self.open_folder.setVisible(self._result_folder is not None)
         self._update_button()

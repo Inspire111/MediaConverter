@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import threading
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -12,6 +13,7 @@ from pathlib import Path
 from .formats import FORMATS, input_kind
 from .images import convert_image
 from .options import Cancelled, ConversionError, Options, Task
+from .shrink import output_format, shrink_image, shrink_video
 from .videos import convert_image_to_video, convert_video
 
 OUTPUT_FOLDER = "Converted"
@@ -134,6 +136,8 @@ class OutputNames:
 
 
 def target_for(item: Item, options: Options) -> str | None:
+    if options.shrink:
+        return output_format(item.path, item.kind)
     return options.image_to if item.kind == "image" else options.video_to
 
 
@@ -160,7 +164,9 @@ def convert_item(
         # Write under a temporary name so a stopped or failed job never leaves a broken file.
         partial = final.with_name(f"~{final.stem}.partial{final.suffix}")
         task = Task(item.path, partial, target, options, progress, cancel)
-        if item.kind == "video":
+        if options.shrink:
+            note = _shrink(item, task)
+        elif item.kind == "video":
             note = convert_video(task)
         elif FORMATS[target].kind == "video":
             note = convert_image_to_video(task)
@@ -187,6 +193,17 @@ def convert_item(
                 partial.unlink(missing_ok=True)
             except OSError:
                 pass
+
+
+def _shrink(item: Item, task: Task) -> str:
+    limit = task.options.shrink.limit(item.size)
+    same_format = item.path.suffix.lower() == FORMATS[task.target].ext
+    if item.size <= limit and same_format:
+        shutil.copyfile(item.path, task.dst)
+        return "already small enough"
+    if item.kind == "video":
+        return shrink_video(task, limit)
+    return shrink_image(task, limit)
 
 
 def run_batch(

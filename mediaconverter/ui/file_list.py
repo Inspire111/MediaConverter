@@ -10,6 +10,7 @@ from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QStyledItemDelegate, QTableView
 
 from ..jobs import Item, Result
+from ..options import readable_size
 from . import theme
 
 NAME, FOLDER, SIZE, STATUS = range(4)
@@ -35,17 +36,6 @@ class Row:
         if self.status == "stopped":
             return "Stopped"
         return self.message or self.status.capitalize()
-
-
-def readable_size(size: int) -> str:
-    if size < 1000:
-        return f"{size} B"
-    value = float(size)
-    for unit in ("KB", "MB", "GB"):
-        value /= 1000
-        if value < 1000 or unit == "GB":
-            return f"{value:.0f} {unit}" if value >= 10 else f"{value:.1f} {unit}"
-    return ""
 
 
 class FileModel(QAbstractTableModel):
