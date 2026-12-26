@@ -16,6 +16,7 @@ You can also drag files or folders onto the `.exe` itself.
 ## What it does
 
 - **Any image or video to any format.** Images can become videos, and videos can become GIFs or single pictures.
+- **Smaller files.** The **Shrink** tab makes each file smaller by a percentage, or gets it under a size you choose.
 - **Whole folders.** Add a folder and choose whether to include its subfolders. The results keep the same folder layout.
 - **Transparent backgrounds.** Keep them, or fill them with a color. The preview shows the result before you convert.
 - **Your originals are never changed.** Results go to a `Converted` folder, or to one you choose.
@@ -32,6 +33,7 @@ You can also drag files or folders onto the `.exe` itself.
 - GIF pixels are either fully clear or fully solid, so soft edges look rougher there.
 - A GIF made from a video is limited to 15 frames per second and 720 px. Choose **Best** for 25 frames per second at full size.
 - MP4, MOV, MKV and M4V files that are already compatible are repackaged instead of re-encoded. That takes seconds and loses no quality. Choose **Smaller file** to compress them.
+- Shrinking lowers quality first and then resolution. PNG may be reduced to 256 colors. Formats that can't be shrunk as they are become WebP (pictures) or MP4 (videos).
 - Subtitles and extra audio tracks are not carried over. Images are saved with 8 bits per color channel.
 
 ## Run it from the source code
@@ -63,6 +65,7 @@ To build it on your own computer, run `packaging\build.bat`. The result is `dist
 | --- | --- |
 | `mediaconverter/formats.py` | The formats and what each one supports |
 | `mediaconverter/images.py`, `videos.py` | The conversions |
+| `mediaconverter/shrink.py` | Making files smaller |
 | `mediaconverter/jobs.py` | Folder scanning, output names, running a batch |
 | `mediaconverter/ui/` | The window |
 | `tests/` | Real conversions between every format |

@@ -22,6 +22,31 @@ class Cancelled(Exception):
     """The user pressed Stop."""
 
 
+def readable_size(size: int) -> str:
+    if size < 1000:
+        return f"{size} B"
+    value = float(size)
+    for unit in ("KB", "MB", "GB"):
+        value /= 1000
+        if value < 1000 or unit == "GB":
+            break
+    return f"{value:.0f} {unit}" if value >= 10 else f"{value:.1f} {unit}"
+
+
+@dataclass(frozen=True)
+class Shrink:
+    """How small to make each file. Exactly one of the two is set."""
+
+    percent: float | None = None  # how much smaller, so 75 leaves a quarter
+    max_bytes: int | None = None
+
+    def limit(self, size: int) -> int:
+        """The largest a file of `size` bytes may come out."""
+        if self.max_bytes is not None:
+            return self.max_bytes
+        return int(size * (1 - self.percent / 100))
+
+
 @dataclass
 class Options:
     image_to: str | None = "png"  # None leaves images alone
@@ -32,6 +57,7 @@ class Options:
     frame_at: float = 0.0  # which second to grab when a video becomes a still image
     output_dir: Path | None = None  # None saves to a "Converted" folder beside the originals
     if_exists: str = "rename"  # "rename", "replace" or "skip"
+    shrink: Shrink | None = None  # set to make files smaller instead of converting them
 
     @property
     def backdrop(self) -> RGB:

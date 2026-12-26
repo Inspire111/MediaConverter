@@ -6,7 +6,7 @@ from PIL import Image
 
 from mediaconverter import images, jobs, videos
 from mediaconverter.formats import IMAGE_FORMATS, VIDEO_FORMATS, input_kind
-from mediaconverter.options import Options, hex_to_rgb
+from mediaconverter.options import Options, Shrink, hex_to_rgb
 
 GREEN = (0, 255, 0)
 
@@ -253,3 +253,70 @@ def test_small_helpers(tmp_path):
     assert hex_to_rgb("#0f0") == GREEN and hex_to_rgb("00FF00") == GREEN
     assert hex_to_rgb("#12") is None and hex_to_rgb("zzzzzz") is None
     assert input_kind(Path("A.JPEG")) == "image" and input_kind(Path("a.docx")) is None
+
+
+def shrink(src: Path, out: Path, **how) -> jobs.Result:
+    options = Options(output_dir=out, shrink=Shrink(**how))
+    item = next(jobs.scan([src], True))
+    result = jobs.convert_item(item, options, jobs.OutputNames(options))
+    assert result.status == "done", f"{src.name}: {result.message}"
+    assert result.output.stat().st_size <= options.shrink.limit(item.size), result.message
+    assert not list(out.rglob("~*")), "a temporary file was left behind"
+    return result
+
+
+@pytest.mark.parametrize(
+    "ext", "png jpg webp avif heic jp2 gif bmp tiff tga qoi ppm pcx dds".split()
+)
+def test_shrink_picture_by_percentage(tmp_path, ext):
+    noise = Image.effect_noise((400, 300), 60).convert("RGB")
+    source = tmp_path / f"noise.{ext}"
+    noise.save(source)
+    output = shrink(source, tmp_path / "out", percent=60).output
+    assert output.suffix == source.suffix
+    with images.open_image(output) as im:
+        im.load()
+
+
+@pytest.mark.parametrize("ext", ["gif", "webp", "png"])
+def test_shrink_keeps_animation(tmp_path, ext):
+    frames = [Image.effect_noise((200, 150), 40 + i).convert("RGB") for i in range(5)]
+    source = tmp_path / f"moving.{ext}"
+    frames[0].save(source, save_all=True, append_images=frames[1:], duration=100, loop=0)
+    output = shrink(source, tmp_path / "out", percent=50).output
+    with Image.open(output) as im:
+        assert im.n_frames == 5
+
+
+@pytest.mark.parametrize("ext", ["mp4", "mkv", "webm", "avi"])
+def test_shrink_video_to_a_size(tmp_path, ext):
+    from conftest import make_video
+
+    codec = ["-c:v", "ffv1"] if ext in ("mkv", "avi") else []
+    source = make_video(tmp_path / f"v.{ext}", *codec, size="640x480", seconds=4)
+    result = shrink(source, tmp_path / "out", max_bytes=150_000)
+    assert result.output.suffix == (".mp4" if ext == "avi" else source.suffix)
+    info = videos.probe(result.output)
+    assert abs(info.duration - 4) < 0.2 and info.audio is not None
+
+
+def test_shrink_video_by_percentage(tmp_path):
+    from conftest import make_video
+
+    source = make_video(tmp_path / "v.mp4", size="640x480", seconds=6)
+    shrink(source, tmp_path / "out", percent=50)
+
+
+def test_shrink_leaves_small_files_alone(media, tmp_path):
+    result = shrink(media["photo.jpg"], tmp_path, max_bytes=50_000_000)
+    assert result.message == "already small enough"
+    assert result.output.read_bytes() == media["photo.jpg"].read_bytes()
+
+
+def test_shrink_says_when_a_size_is_impossible(media, tmp_path):
+    for name in ("photo.jpg", "clip.mp4"):
+        options = Options(output_dir=tmp_path, shrink=Shrink(max_bytes=100))
+        item = next(jobs.scan([media[name]], True))
+        result = jobs.convert_item(item, options, jobs.OutputNames(options))
+        assert result.status == "failed" and "Can't get" in result.message, result
+    assert not list(tmp_path.iterdir())
